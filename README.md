@@ -41,9 +41,9 @@ Try Total revenue by city. Delhi should lead with 20,200. Then ask Average order
 
 ## Limits and interview exercise
 
-Use simple unique headers and complete CSV rows. Numeric values support two decimal places and are stored as integer hundredths. The chart shows magnitudes of up to 50 groups. All rows participate. Filters, joins and time windows are unsupported and some unsupported phrasing can still produce a misleading plan. Always check the displayed operation and grouping.
+Use simple unique headers and complete CSV rows. Numeric values support two decimal places and are stored as integer hundredths. The chart shows magnitudes of up to 50 groups. All rows participate unless the explicit equality filter is set. Filters embedded in the question, joins and time windows are unsupported. Some phrasing can still produce a misleading plan. Always check the displayed operation and grouping.
 
-Compare model-only results with the explicit cue overrides on unseen questions. Measure answer accuracy, not SQL string similarity. Explain how a typed filter with bound parameters could support it.
+Compare model-only results with the explicit cue overrides on unseen questions. Measure answer accuracy, not SQL string similarity. Explain why filtering before aggregation changes the result and how you would test it.
 
 ## Run locally
 
