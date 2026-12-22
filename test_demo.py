@@ -21,3 +21,15 @@ for question in ("sales over 30","sales > 10","median sales","sum sales and prof
         except HTTPException as err:
             assert err.status_code==422
         model.assert_not_called()
+
+with patch("main.ask") as model:
+    d=run(Query(data=data,question="total revenue by city",filter_column="city",filter_value="Pune",fast=True))
+    assert d['rows']==[['Pune',17.5]] and d['records']==2 and d['source_records']==3
+    assert d['route'].startswith('exact')
+    for column,value in [('city','missing'),('bad','x'),('','no column')]:
+        try:
+            run(Query(data=data,question="count rows",filter_column=column,filter_value=value))
+            raise AssertionError()
+        except HTTPException as e:
+            assert e.status_code==422
+    model.assert_not_called()

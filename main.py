@@ -105,6 +105,9 @@ def ask(prompt, schema):
 from decimal import Decimal
 
 class Query(BaseModel):
+    filter_column: str = Field(default="",max_length=40)
+    filter_value: str = Field(default="",max_length=200)
+    fast: bool = False
     data: str = Field(max_length=500000)
     question: str = Field(min_length=3,max_length=300)
 
@@ -149,7 +152,36 @@ def execute(data,p):
 def run(q:Query):
     if re.search(r"[<>=]|\b(where|only|excluding|except|between|last|above|below|after|before|for|over|under|since|greater|less|median|distinct|without|filter|and)\b",q.question,re.I):
         raise HTTPException(422,"Use a single aggregate without filters.")
-    cols,_,nums=parse(q.data)
+    cols,source_rows,nums=parse(q.data)
+    if q.filter_column:
+        if q.filter_column not in cols:
+            raise HTTPException(422,"Unknown filter column.")
+        position=cols.index(q.filter_column)
+        selected=[row for row in source_rows if row[position]==q.filter_value]
+        if not selected:
+            raise HTTPException(422,"No rows match this exact value.")
+        stream=io.StringIO()
+        writer=csv.writer(stream)
+        writer.writerow(cols)
+        writer.writerows(selected)
+        data=stream.getvalue()
+    else:
+        if q.filter_value:
+            raise HTTPException(422,"Choose a filter column.")
+        data=q.data
+    def finish(plan,route):
+        result=execute(data,plan)
+        result.update(route=route,source_records=len(source_rows),filter_column=q.filter_column,filter_value=q.filter_value)
+        return result
+    match=re.fullmatch(r"(sum|total|average|mean|avg|count|min|minimum|max|maximum) +(\w+)(?: +by +(\w+))?\??",q.question.strip(),re.I)
+    if q.fast and match:
+        action,field,group=match.groups()
+        operation={"total":"sum","mean":"average","avg":"average","min":"minimum","max":"maximum"}.get(action.lower(),action.lower())
+        lookup={c.lower():c for c in cols}
+        field=lookup.get(field.lower(),field)
+        group=lookup.get(group.lower()) if group else "(all)"
+        if group and (field in nums or operation=="count" and (field=="rows" or field in cols)):
+            return finish(dict(operation=operation,measure="*" if operation=="count" else field,group=group),"exact · no model call")
     enum=lambda values:dict(type="string",enum=values)
     props=dict(operation=enum(list(ops)+["unsupported"]),measure=enum(nums or ["*"]),group=enum(cols+["(all)"]))
     p=ask("Choose an aggregate for ALL rows. No filtering or joins. Use unsupported for filters. "
@@ -172,4 +204,4 @@ def run(q:Query):
         p["measure"]=named[0]
     if p["operation"]=="count":
         p["measure"]="*"
-    return execute(q.data,p)
+    return finish(p,"Ollama · validated plan")

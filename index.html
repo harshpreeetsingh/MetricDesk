@@ -14,7 +14,7 @@ Delhi,app,14500,40
 Patiala,app,7300,16
 Pune,web,8300,12
 Delhi,web,5700,11
-Pune,app,3000,8</textarea>All rows · one metric · optional grouping. No filtering.
+Pune,app,3000,8</textarea><details><summary>Optional exact filter and routing</summary><label>Column<input name=filter_column placeholder=channel></label><label>Exact value<input name=filter_value placeholder=web></label><label><input type=checkbox name=fast value=true>Skip model when the question exactly matches the schema</label></details>
 <button id=go>Calculate →</button></form>
 <section aria-live=polite><small>QUERY RESULTS</small><h2 id=headline>Ready for the sample run</h2><div id=result>Check the interpreted metric and grouping before using a result. Top 50 groups shown.</div><button id=save hidden>Download report ↓</button></section></main>
 <script>
@@ -37,7 +37,7 @@ let table=document.createElement('table')
 out.append(table)
 function row(items,tag='td'){let tr=table.insertRow();for(let v of items){let cell=document.createElement(tag);cell.textContent=v;tr.append(cell)}return tr}
 row(['Group','Value','Magnitude'],'th');let max=Math.max(1,...d.rows.map(a=>Math.abs(a[1])));for(let [k,v] of d.rows){let tr=row([k,v.toLocaleString('en-IN'),'']);let bar=document.createElement('i');tr.cells[2].style.width='45%';bar.style.width=100*Math.abs(v)/max+'%';tr.cells[2].append(bar)}
-let trace=document.createElement('pre');trace.textContent='Numeric columns · '+(d.numeric.join(', ')||'none')+'\n'+d.records+' rows · numeric fields stored in hundredths\n'+d.sql;out.append(trace);save.hidden=false
+let trace=document.createElement('pre');trace.textContent=d.route+' · '+d.records+' of '+d.source_records+' rows\nNumeric columns · '+(d.numeric.join(', ')||'none')+'\n'+d.records+' rows · numeric fields stored in hundredths\n'+d.sql;out.append(trace);save.hidden=false
 }catch(err){headline.textContent=err.message}finally{go.disabled=false}}
 save.onclick=()=>{let a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(report,null,2)],{type:'application/json'}));a.download='MetricDesk.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)}
 </script></html>

@@ -13,13 +13,15 @@ Delhi,app,14500,40
 Patiala,app,7300,16
 Pune,web,8300,12
 Delhi,web,5700,11
-Pune,app,3000,8</textarea>MiniLM matches words to columns locally. Check the selected columns. All rows · one metric · optional grouping. No filtering.
+Pune,app,3000,8</textarea>MiniLM matches words to columns locally. Check the selected columns. All rows · one metric · optional grouping. Use the controls below for an exact filter.
+<details><summary>Filter rows before grouping</summary>
+<label>Column<input name=filter_column placeholder=channel></label><label>Exact value<input name=filter_value placeholder=web></label></details>
 <button id=go>Run with AI →</button></form>
 <section aria-live=polite><small>QUERY RESULTS</small><h2 id=headline>Ready for the sample run</h2><div id=result>Check the interpreted metric and grouping before using a result. Top 50 groups shown.</div><button id=save hidden>Download report ↓</button></section></main>
 <script src="inference.js"></script><script src="demo.js"></script><script>
 const form=document.querySelector('form'),out=document.querySelector('#result')
 let report
-document.querySelector('#file').onchange=async e=>{if(e.target.files[0]?.size>500000)return alert('500 KB maximum');if(e.target.files[0])form.elements.data.value=await e.target.files[0].text()}
+document.querySelector('#file').onchange=async e=>{if(e.target.files[0]?.size>2000000)return alert('2 MB maximum');if(e.target.files[0])form.elements.data.value=await e.target.files[0].text()}
 form.oninput=()=>{out.replaceChildren();headline.textContent='Inputs changed';save.hidden=true}
 form.onsubmit=async e=>{
 e.preventDefault();go.disabled=true;save.hidden=true;out.replaceChildren();headline.textContent='Running MiniLM · first download ~35 MB…'
@@ -35,7 +37,7 @@ let table=document.createElement('table')
 out.append(table)
 function row(items,tag='td'){let tr=table.insertRow();for(let v of items){let cell=document.createElement(tag);cell.textContent=v;tr.append(cell)}return tr}
 row(['Group','Value','Magnitude'],'th');let max=Math.max(1,...d.rows.map(a=>Math.abs(a[1])));for(let [k,v] of d.rows){let tr=row([k,v.toLocaleString('en-IN'),'']);let bar=document.createElement('i');tr.cells[2].style.width='45%';bar.style.width=100*Math.abs(v)/max+'%';tr.cells[2].append(bar)}
-let trace=document.createElement('pre');trace.textContent='MiniLM · '+d.records+' rows · SQL equivalent\n'+d.sql;out.append(trace);save.hidden=false
+let trace=document.createElement('pre');trace.textContent=d.model+' · '+d.records+' of '+d.source_records+' rows\n'+d.mapping.map(m=>m.term+' → '+m.column+' (cosine '+m.score.toFixed(3)+')\n').join('')+d.records+' rows · SQL equivalent\n'+d.sql+(d.parameters.length?'\nParameter: '+JSON.stringify(d.parameters):'');out.append(trace);save.hidden=false
 }catch(err){headline.textContent=err.message}finally{go.disabled=false}}
 save.onclick=()=>{let a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(report,null,2)],{type:'application/json'}));a.download='MetricDesk.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)}
 form.requestSubmit()</script></html>

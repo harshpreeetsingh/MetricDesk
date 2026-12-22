@@ -1,5 +1,15 @@
 # MetricDesk
 
+[Launch the browser demo](https://harshpreeetsingh.github.io/MetricDesk/)
+
+Try **Total sales by town**, then expand the filter and set channel to web. The browser displays the selected columns, cosine similarities, matched row count, ranked bars and SQL equivalent. Values stay in the browser. The SQL is explanatory only.
+
+### How routing works
+
+Exact browser matches skip inference. Otherwise MiniLM ranks headers. Scores below 0.22 or gaps below 0.035 ask for clarification. These heuristics can still select a wrong column. Check the mapping. The browser accepts quoted CSV, escaped quotes and embedded newlines (up to 2 million characters, 50,000 rows and 24 simple headers). Input cells are trimmed.
+
+The local Python version uses constrained Ollama output and SQLite. Turn on the exact fast path to skip inference for recognised aggregate and column combinations. The optional equality filter runs before grouping, independently of model output. Keep filters out of the question. Use the explicit column and value fields. The local API accepts 500,000 characters. Limit numeric values to two decimals. The displayed top 50 groups may omit smaller groups.
+
 ## Hosting and monitoring
 
 Build with `docker build -t demo .`. Set PUBLIC_HOST to the external hostname, terminate HTTPS at the host, and route only the web port (7860 by default). The image bundles Qwen and starts Ollama on loopback. A single worker admits two active requests plus six queued for up to eight seconds. Hosted mode caps admissions at 60 per minute per process. Use an edge rate limit for per-client quotas. Only use synthetic or public demo data.
@@ -8,9 +18,7 @@ The hourly Availability workflow probes Pages. Set the repository variable INFER
 
 Run `python load_test.py PORT` against a local server without PUBLIC_HOST. With two local services sharing Ollama on a Mac, three-row queries completed 12/12 at concurrency two (p95 457 ms) and 24/24 at eight (p95 1744 ms). Short warm runs exclude the public quota. Measure again on deployment hardware.
 
-[Launch the browser demo](https://harshpreeetsingh.github.io/MetricDesk/)
-
-MiniLM matches metric and grouping terms to CSV headers. Aggregation uses JavaScript. Review the selected columns, especially with ambiguous wording. Use simple unquoted CSV and one aggregate without filters. Both demos run inference in your browser using Transformers.js and Xenova/all-MiniLM-L6-v2. Allow roughly 35 MB for the first download from Hugging Face and jsDelivr. Inputs stay in the browser. The Docker instructions describe an optional self-hosted Qwen backend.
+MiniLM matches metric and grouping terms to CSV headers. Aggregation uses JavaScript. Review the selected columns, especially with ambiguous wording. Use one aggregate and an optional exact filter. Semantic matches run in your browser using Transformers.js and Xenova/all-MiniLM-L6-v2. Allow roughly 35 MB for the first download from Hugging Face and jsDelivr. Inputs stay in the browser. The Docker instructions describe an optional self-hosted Qwen backend.
 
 ## Public data benchmark
 
@@ -35,7 +43,7 @@ Try Total revenue by city. Delhi should lead with 20,200. Then ask Average order
 
 Use simple unique headers and complete CSV rows. Numeric values support two decimal places and are stored as integer hundredths. The chart shows magnitudes of up to 50 groups. All rows participate. Filters, joins and time windows are unsupported and some unsupported phrasing can still produce a misleading plan. Always check the displayed operation and grouping.
 
-Compare model-only results with the explicit cue overrides on unseen questions. Measure answer accuracy, not SQL string similarity. Demonstrate a failure by asking for a subset and explain how a typed filter with bound parameters could support it.
+Compare model-only results with the explicit cue overrides on unseen questions. Measure answer accuracy, not SQL string similarity. Explain how a typed filter with bound parameters could support it.
 
 ## Run locally
 
