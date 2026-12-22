@@ -110,10 +110,10 @@ class Query(BaseModel):
 
 def parse(data):
     try:
-        cols,*rows = list(csv.reader(io.StringIO(data.strip()),strict=True))
+        cols,*rows = list(csv.reader(io.StringIO(data.strip().lstrip("\ufeff")),strict=True))
     except (ValueError,csv.Error):
         raise HTTPException(422,"Malformed CSV")
-    if not rows or len(cols)>24 or len(set(c.lower() for c in cols))!=len(cols) or any(
+    if not rows or not cols or len(cols)>24 or len(set(c.lower() for c in cols))!=len(cols) or any(
         not re.fullmatch(r"[A-Za-z][A-Za-z0-9_]{0,39}",c) for c in cols
     ) or any(len(r)!=len(cols) for r in rows):
         raise HTTPException(422,"Use unique simple column names, up to 24 columns and complete rows.")
@@ -143,10 +143,12 @@ def execute(data,p):
                   for key,value in db.execute(sql)]
     finally:
         db.close()
-    return dict(rows=result,sql=sql,records=len(rows),plan=p)
+    return dict(numeric=numeric,columns=cols,rows=result,sql=sql,records=len(rows),plan=p)
 
 @app.post("/run")
 def run(q:Query):
+    if re.search(r"[<>=]|\b(where|only|excluding|except|between|last|above|below|after|before|for|over|under|since|greater|less|median|distinct|without|filter|and)\b",q.question,re.I):
+        raise HTTPException(422,"Use a single aggregate without filters.")
     cols,_,nums=parse(q.data)
     enum=lambda values:dict(type="string",enum=values)
     props=dict(operation=enum(list(ops)+["unsupported"]),measure=enum(nums or ["*"]),group=enum(cols+["(all)"]))

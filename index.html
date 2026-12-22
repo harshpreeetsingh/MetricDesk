@@ -37,7 +37,7 @@ let table=document.createElement('table')
 out.append(table)
 function row(items,tag='td'){let tr=table.insertRow();for(let v of items){let cell=document.createElement(tag);cell.textContent=v;tr.append(cell)}return tr}
 row(['Group','Value','Magnitude'],'th');let max=Math.max(1,...d.rows.map(a=>Math.abs(a[1])));for(let [k,v] of d.rows){let tr=row([k,v.toLocaleString('en-IN'),'']);let bar=document.createElement('i');tr.cells[2].style.width='45%';bar.style.width=100*Math.abs(v)/max+'%';tr.cells[2].append(bar)}
-let trace=document.createElement('pre');trace.textContent=d.records+' rows · numeric fields stored in hundredths\n'+d.sql;out.append(trace);save.hidden=false
+let trace=document.createElement('pre');trace.textContent='Numeric columns · '+(d.numeric.join(', ')||'none')+'\n'+d.records+' rows · numeric fields stored in hundredths\n'+d.sql;out.append(trace);save.hidden=false
 }catch(err){headline.textContent=err.message}finally{go.disabled=false}}
 save.onclick=()=>{let a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(report,null,2)],{type:'application/json'}));a.download='MetricDesk.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)}
 </script></html>

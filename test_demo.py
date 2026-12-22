@@ -10,3 +10,14 @@ for bad in ["city,city\na,b","x,y\na","x;drop\n1"]:
         raise AssertionError()
     except HTTPException:
         pass
+
+assert parse("\ufeffcity,sales\nA,12")[2]==["sales"]
+from unittest.mock import patch
+for question in ("sales over 30","sales > 10","median sales","sum sales and profit"):
+    with patch("main.ask") as model:
+        try:
+            run(Query(data=data,question=question))
+            raise AssertionError(question)
+        except HTTPException as err:
+            assert err.status_code==422
+        model.assert_not_called()
