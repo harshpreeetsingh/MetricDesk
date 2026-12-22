@@ -1,0 +1,42 @@
+<!doctype html><html lang=en><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>MetricDesk</title>
+<style>
+[hidden]{display:none!important}
+*{box-sizing:border-box}body{background:#f5f4ed;color:#142d31;font:15px/1.55 system-ui;margin:4vh auto;padding:0 4%;max-width:1280px;--ink:#006860;--line:#d4dad6}
+header{display:flex;justify-content:space-between;align-items:center;padding-bottom:18px;border-bottom:1px solid var(--line)}b{font-size:22px;letter-spacing:-1px}small,label{font-weight:600;color:var(--ink)}h1{font:46px Georgia;letter-spacing:-1.5px}main{display:grid;grid-template-columns:minmax(300px, 38%) 1fr;gap:22px}section,form{background:white;padding:24px;border:1px solid var(--line);border-radius:18px;min-width:0;overflow:auto}
+textarea,input,button{display:block;border:1px solid var(--line);width:100%;padding:12px;background:transparent;color:inherit;margin:7px 0 16px;border-radius:9px;font:14px/1.55 system-ui}textarea,pre{font:13px/1.6 monospace}button{background:var(--ink);color:white;cursor:pointer;font-weight:700}button:disabled{opacity:.5}table{width:100%;border-collapse:collapse;font-size:13px}td,th{text-align:left;padding:11px 6px;border-bottom:1px solid var(--line)}i{display:block;background:var(--ink);height:9px;border-radius:10px}pre{white-space:pre-wrap;overflow-wrap:anywhere}.regression{color:#ff9983}.fixed{color:#5de6be}a{color:var(--ink)}@media(max-width:820px){main{display:block}section{margin-top:16px}}
+</style>
+<header><b>MetricDesk</b><small>● &nbsp; LOCAL MODEL &nbsp; / &nbsp; <a href=/docs>API</a></small></header>
+<h1>Ask your spreadsheet.</h1>
+<main><form id=panel><label>Question<input name=question value="Total revenue by city"></label><label>Choose a CSV or edit the sample<input type=file accept=".csv" id=file></label><textarea aria-label="CSV data" name=data rows=10>city,channel,revenue,orders
+Patiala,web,9500,20
+Delhi,app,14500,40
+Patiala,app,7300,16
+Pune,web,8300,12
+Delhi,web,5700,11
+Pune,app,3000,8</textarea>All rows · one metric · optional grouping. No filtering.
+<button id=go>Calculate →</button></form>
+<section aria-live=polite><small>QUERY RESULTS</small><h2 id=headline>Ready for the sample run</h2><div id=result>Check the interpreted metric and grouping before using a result. Top 50 groups shown.</div><button id=save hidden>Download report ↓</button></section></main>
+<script>
+const form=document.querySelector('form'),out=document.querySelector('#result')
+let report
+document.querySelector('#file').onchange=async e=>{if(e.target.files[0])form.elements.data.value=await e.target.files[0].text()}
+form.oninput=()=>{out.replaceChildren();headline.textContent='Inputs changed';save.hidden=true}
+form.onsubmit=async e=>{
+e.preventDefault();go.disabled=true;save.hidden=true;out.replaceChildren();headline.textContent='Running locally…'
+try{
+const input=Object.fromEntries(new FormData(form)),snapshot=JSON.stringify(input)
+
+const r=await fetch('/run',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(input)})
+const d=await r.json()
+if(snapshot!==JSON.stringify(Object.fromEntries(new FormData(form))))return
+if(!r.ok)throw Error(typeof d.detail==='string'?d.detail:'Check the input format.')
+report=d
+headline.textContent=d.plan.operation+' · '+d.plan.measure+' by '+d.plan.group
+let table=document.createElement('table')
+out.append(table)
+function row(items,tag='td'){let tr=table.insertRow();for(let v of items){let cell=document.createElement(tag);cell.textContent=v;tr.append(cell)}return tr}
+row(['Group','Value','Magnitude'],'th');let max=Math.max(1,...d.rows.map(a=>Math.abs(a[1])));for(let [k,v] of d.rows){let tr=row([k,v.toLocaleString('en-IN'),'']);let bar=document.createElement('i');tr.cells[2].style.width='45%';bar.style.width=100*Math.abs(v)/max+'%';tr.cells[2].append(bar)}
+let trace=document.createElement('pre');trace.textContent=d.records+' rows · numeric fields stored in hundredths\n'+d.sql;out.append(trace);save.hidden=false
+}catch(err){headline.textContent=err.message}finally{go.disabled=false}}
+save.onclick=()=>{let a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(report,null,2)],{type:'application/json'}));a.download='MetricDesk.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)}
+</script></html>

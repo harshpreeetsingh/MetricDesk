@@ -1,0 +1,91 @@
+import csv, io, json, re, sqlite3, time, os
+import httpx
+from fastapi import FastAPI, HTTPException
+from fastapi.responses import FileResponse
+from pydantic import BaseModel, Field
+
+app = FastAPI()
+
+@app.get("/")
+def home():
+    return FileResponse("index.html")
+
+def ask(prompt, schema):
+    try:
+        r = httpx.post("http://127.0.0.1:11434/api/generate", trust_env=False, timeout=90,
+            json=dict(model=os.getenv("MODEL","qwen2.5:0.5b"), prompt=prompt,
+                      format=schema, stream=False, options=dict(temperature=0,num_predict=120)))
+        r.raise_for_status()
+        return json.loads(r.json()["response"])
+    except (ValueError, KeyError, httpx.HTTPError):
+        raise HTTPException(503,"Check Ollama and MODEL, then retry.")
+
+from decimal import Decimal
+
+class Query(BaseModel):
+    data: str = Field(max_length=500000)
+    question: str = Field(min_length=3,max_length=300)
+
+def parse(data):
+    try:
+        cols,*rows = list(csv.reader(io.StringIO(data.strip()),strict=True))
+    except (ValueError,csv.Error):
+        raise HTTPException(422,"Malformed CSV")
+    if not rows or len(cols)>24 or len(set(cols))!=len(cols) or any(
+        not re.fullmatch(r"[A-Za-z][A-Za-z0-9_]{0,39}",c) for c in cols
+    ) or any(len(r)!=len(cols) for r in rows):
+        raise HTTPException(422,"Use unique simple column names, up to 24 columns and complete rows.")
+    numeric = [c for c,values in zip(cols,zip(*rows)) if all(
+        re.fullmatch(r"-?\d{1,10}(\.\d{1,2})?",v) for v in values)]
+    return cols,rows,numeric
+
+ops = {"sum":"SUM","average":"AVG","count":"COUNT","minimum":"MIN","maximum":"MAX"}
+
+def execute(data,p):
+    cols,rows,numeric = parse(data)
+    op,c,g = p["operation"],p["measure"],p["group"]
+    if op not in ops or (op!="count" and c not in numeric) or g not in cols+["(all)"]:
+        raise HTTPException(422,"Unsupported plan. Try total revenue by city.")
+    def ident(name):
+        return '"'+name+'"'
+    field = "*" if op=="count" else ident(c)
+    group = ident(g) if g!="(all)" else "'All'"
+    sql = f"SELECT {group}, {ops[op]}({field}) FROM records GROUP BY 1 ORDER BY 2 DESC,1 LIMIT 50"
+    db = sqlite3.connect(":memory:")
+    try:
+        db.execute("CREATE TABLE records("+",".join(map(ident,cols))+")")
+        db.executemany("INSERT INTO records VALUES ("+",".join("?"*len(cols))+")",
+            [[int(Decimal(v)*100) if k in numeric else v for k,v in zip(cols,row)] for row in rows])
+        db.execute("PRAGMA query_only=ON")
+        result = [[str(key/100 if g in numeric else key),value if op=="count" else round(value/100,2)]
+                  for key,value in db.execute(sql)]
+    finally:
+        db.close()
+    return dict(rows=result,sql=sql,records=len(rows),plan=p)
+
+@app.post("/run")
+def run(q:Query):
+    cols,_,nums=parse(q.data)
+    enum=lambda values:dict(type="string",enum=values)
+    props=dict(operation=enum(list(ops)+["unsupported"]),measure=enum(nums or ["*"]),group=enum(cols+["(all)"]))
+    p=ask("Choose an aggregate for ALL rows. No filtering or joins. Use unsupported for filters. "
+          "Use (all) for no grouping. Columns "+str(cols)+" numeric "+str(nums)+" Question "+q.question,
+          dict(type="object",properties=props,required=list(props)))
+    words=re.findall(r"\w+",q.question.lower())
+    if set(words)&set("where only excluding except between last above below after before for".split()):
+        raise HTTPException(422,"Filters are unsupported. This tool aggregates all rows.")
+    for op,synonyms in zip(ops,["total sum","average avg mean","count many","lowest minimum min","highest maximum max"]):
+        if set(words)&set(synonyms.split()):
+            p["operation"]=op
+            break
+    if "by" in words:
+        label=words[words.index("by")+1:]
+        p["group"]=next((c for c in cols if c.lower() in label),"")
+    elif not {"per","each","across"}&set(words):
+        p["group"]="(all)"
+    named=[c for c in nums if c.lower() in words and c!=p["group"]]
+    if len(named)==1:
+        p["measure"]=named[0]
+    if p["operation"]=="count":
+        p["measure"]="*"
+    return execute(q.data,p)
