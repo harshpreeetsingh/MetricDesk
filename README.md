@@ -47,7 +47,7 @@ Compare model-only results with the explicit cue overrides on unseen questions. 
 
 ## Run locally
 
-Use Python 3.9+ and start Ollama. From this directory run
+Use Python 3.12 and start Ollama. From this directory run
 
 ```sh
 python3 -m venv .venv
