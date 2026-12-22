@@ -10,7 +10,7 @@ Run `python load_test.py PORT` against a local server without PUBLIC_HOST. With 
 
 [Launch the browser demo](https://harshpreeetsingh.github.io/MetricDesk/)
 
-The public calculator supports simple unquoted CSV and limited aggregate questions in JavaScript. The Python edition adds Ollama planning and SQLite. Both process rows locally.
+MiniLM matches metric and grouping terms to CSV headers. Aggregation uses JavaScript. Review the selected columns, especially with ambiguous wording. Use simple unquoted CSV and one aggregate without filters. Both demos run inference in your browser using Transformers.js and Xenova/all-MiniLM-L6-v2. Allow roughly 35 MB for the first download from Hugging Face and jsDelivr. Inputs stay in the browser. The Docker instructions describe an optional self-hosted Qwen backend.
 
 ## Public data benchmark
 
