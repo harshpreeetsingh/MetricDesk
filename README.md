@@ -1,5 +1,20 @@
 # MetricDesk
 
+[Launch the browser demo](https://harshpreeetsingh.github.io/MetricDesk/)
+
+The public calculator supports simple unquoted CSV and limited aggregate questions in JavaScript. The Python edition adds Ollama planning and SQLite. Both process rows locally.
+
+## Public data benchmark
+
+Ten aggregate checks against Python statistics passed on the Palmer Penguins dataset. Of 344 rows, 342 had mass readings. These straightforward questions also exercise deterministic overrides, so this measures end-to-end results, not model accuracy. [Source data](https://github.com/mwaskom/seaborn-data/blob/master/penguins.csv).
+
+After setup, reproduce with
+
+```sh
+curl -fL https://raw.githubusercontent.com/mwaskom/seaborn-data/master/penguins.csv -o penguins.tmp
+python benchmark.py
+```
+
 Turn a plain-English question into a grouped CSV calculation, inspect the generated SQL, and export a JSON report.
 
 ## How it works
