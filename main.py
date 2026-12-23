@@ -85,6 +85,15 @@ async def guard(request, call_next):
     finally:
         pending-=1
 
+@app.middleware("http")
+async def response_policy(request, call_next):
+    response=await call_next(request)
+    response.headers["X-Content-Type-Options"]="nosniff"
+    response.headers["Referrer-Policy"]="no-referrer"
+    if request.method=="POST":
+        response.headers["Cache-Control"]="no-store"
+    return response
+
 @app.get("/")
 def home():
     return FileResponse("index.html")
@@ -99,12 +108,12 @@ def ask(prompt, schema):
         if not isinstance(result,dict) or any(result.get(k) not in v["enum"] for k,v in schema["properties"].items()):
             raise HTTPException(502,"Unexpected model response.")
         return result
-    except (ValueError, KeyError, httpx.HTTPError):
+    except (ValueError, TypeError, KeyError, httpx.HTTPError):
         raise HTTPException(503,"Check Ollama and MODEL, then retry.")
 
 from decimal import Decimal
 
-class Query(BaseModel):
+class Query(BaseModel, extra="forbid"):
     filter_column: str = Field(default="",max_length=40)
     filter_value: str = Field(default="",max_length=200)
     fast: bool = False

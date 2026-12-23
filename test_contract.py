@@ -12,3 +12,8 @@ with patch('main.ask') as model:
     assert client.post('/run',json={**body,'filter_column':'unknown'}).status_code==422
     assert client.post('/run',json=body,headers={'Origin':'https://invalid.example'}).status_code==403
     model.assert_not_called()
+
+unexpected=client.post('/run',json={**body,'unexpected':True})
+assert unexpected.status_code==422
+assert unexpected.headers['cache-control']=='no-store'
+assert client.get('/').headers['x-content-type-options']=='nosniff'
