@@ -6,6 +6,12 @@ The live demo sends inputs to Cloudflare Workers AI for BGE Small inference. Use
 
 Try **Total revenue by town**, then expand the filter and set channel to web. The browser displays the selected columns, cosine similarities, matched row count, ranked bars and SQL equivalent. Values stay in the browser. The SQL is explanatory only.
 
+![Example showing how to total revenue by town](.github/demo.svg)
+
+In the live demo, keep the sample data and clear all filters. Ask **Total revenue by town**. Check the generated grouping against the city column. The three totals should add up to **48,300**.
+
+[Project banner](.github/banner.png) · [Portfolio](https://harshpreeetsingh.github.io/Fieldwork/portfolio.html)
+
 ### How routing works
 
 Exact browser matches skip inference. Otherwise MiniLM ranks headers. Scores below 0.22 or gaps below 0.035 ask for clarification. These heuristics can still select a wrong column. Check the mapping. The browser accepts quoted CSV, escaped quotes and embedded newlines (up to 2 million characters, 50,000 rows and 24 simple headers). Input cells are trimmed.
