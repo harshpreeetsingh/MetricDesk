@@ -12,6 +12,12 @@ In the live demo, keep the sample data and clear all filters. Ask **Total revenu
 
 [Project banner](.github/banner.png) · [Portfolio](https://harshpreeetsingh.github.io/Fieldwork/portfolio.html)
 
+### Why does a small CSV return HTTP 413?
+
+The hosted demo measures the full JSON request, including the question, filters and escaped line breaks. A 62,413-byte CSV with 7,800 data rows grew to 70,260 bytes when encoded with a question, exceeding the 65,536-byte limit.
+
+For a quick test, keep the header and a few rows. For totals over the full file, use [browser inference](https://harshpreeetsingh.github.io/MetricDesk/) with a file up to 2,000,000 bytes. The browser downloads the model and processes the CSV locally.
+
 ### How routing works
 
 Exact browser matches skip inference. Otherwise MiniLM ranks headers. Scores below 0.22 or gaps below 0.035 ask for clarification. These heuristics can still select a wrong column. Check the mapping. The browser accepts quoted CSV, escaped quotes and embedded newlines (up to 2 million characters, 50,000 rows and 24 simple headers). Input cells are trimmed.
@@ -70,4 +76,4 @@ Open http://127.0.0.1:8721 and see /docs for the API. Single-user local demo. Ke
 
 ## Server inference on Cloudflare
 
-Run `npx wrangler deploy -c edge/wrangler.jsonc` from the repository root on a Workers AI account. The Worker serves a separate server-backed demo at its root. POST JSON to /run. Use public samples only, since this sends inputs to the Worker and text to Cloudflare's BGE Small embedding model. The sample is capped at 64 KB. A per-instance request limit is best effort. The free AI quota is shared across the account. Keep the GitHub Pages version for local browser inference and use Python for Ollama.
+Run `npx wrangler deploy -c edge/wrangler.jsonc` from the repository root on a Workers AI account. The Worker serves a separate server-backed demo at its root. POST JSON to /run. Use public samples only, since this sends inputs to the Worker and text to Cloudflare's BGE Small embedding model. The Worker accepts up to 65,536 bytes for the entire UTF-8 JSON request. A per-instance request limit is best effort. The free AI quota is shared across the account. Keep the GitHub Pages version for local browser inference and use Python for Ollama.
