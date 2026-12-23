@@ -1,8 +1,10 @@
 # MetricDesk
 
-[Launch the browser demo](https://harshpreeetsingh.github.io/MetricDesk/)
+[Live AI demo](https://metricdesk-ai.kindly-snowboard.workers.dev/) · [Run in your browser](https://harshpreeetsingh.github.io/MetricDesk/)
 
-Try **Total sales by town**, then expand the filter and set channel to web. The browser displays the selected columns, cosine similarities, matched row count, ranked bars and SQL equivalent. Values stay in the browser. The SQL is explanatory only.
+The live demo sends inputs to Cloudflare Workers AI for BGE Small inference. Use public samples only. The browser version runs MiniLM on your device.
+
+Try **Total revenue by town**, then expand the filter and set channel to web. The browser displays the selected columns, cosine similarities, matched row count, ranked bars and SQL equivalent. Values stay in the browser. The SQL is explanatory only.
 
 ### How routing works
 
