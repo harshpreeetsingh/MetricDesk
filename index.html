@@ -3,7 +3,7 @@
 [hidden]{display:none!important}
 *{box-sizing:border-box}body{background:#f5f4ed;color:#142d31;font:15px/1.55 system-ui;margin:4vh auto;padding:0 4%;max-width:1280px;--ink:#006860;--line:#d4dad6}
 header{display:flex;justify-content:space-between;align-items:center;padding-bottom:18px;border-bottom:1px solid var(--line)}b{font-size:22px;letter-spacing:-1px}small,label{font-weight:600;color:var(--ink)}h1{font:46px Georgia;letter-spacing:-1.5px}main{display:grid;grid-template-columns:minmax(300px, 38%) 1fr;gap:22px}section,form{background:white;padding:24px;border:1px solid var(--line);border-radius:18px;min-width:0;overflow:auto}
-textarea,input,button{display:block;border:1px solid var(--line);width:100%;padding:12px;background:transparent;color:inherit;margin:7px 0 16px;border-radius:9px;font:14px/1.55 system-ui}textarea,pre{font:13px/1.6 monospace}button{background:var(--ink);color:white;cursor:pointer;font-weight:700}button:disabled{opacity:.5}table{width:100%;border-collapse:collapse;font-size:13px}td,th{text-align:left;padding:11px 6px;border-bottom:1px solid var(--line)}i{display:block;background:var(--ink);height:9px;border-radius:10px}pre{white-space:pre-wrap;overflow-wrap:anywhere}.regression{color:#ff9983}.fixed{color:#5de6be}a{color:var(--ink)}@media(max-width:820px){main{display:block}section{margin-top:16px}}
+textarea,input,button{display:block;border:1px solid var(--line);width:100%;padding:12px;background:transparent;color:inherit;margin:7px 0 16px;border-radius:9px;font:14px/1.55 system-ui}textarea,pre{font:13px/1.6 monospace}button{background:var(--ink);color:white;cursor:pointer;font-weight:700}button:disabled{opacity:.5}table{width:100%;border-collapse:collapse;font-size:13px}td,th{text-align:left;padding:11px 6px;border-bottom:1px solid var(--line)}i{display:block;background:var(--ink);height:9px;border-radius:10px}pre{white-space:pre-wrap;overflow-wrap:anywhere}a{color:var(--ink)}@media(max-width:820px){main{display:block}section{margin-top:16px}}
 </style>
 <header><b>MetricDesk</b><small>● &nbsp; LOCAL MODEL &nbsp; / &nbsp; <a href=/docs>API</a></small></header>
 <h1>Ask your spreadsheet.</h1>
@@ -16,14 +16,16 @@ Pune,web,8300,12
 Delhi,web,5700,11
 Pune,app,3000,8</textarea><details><summary>Optional exact filter and routing</summary><label>Column<input name=filter_column placeholder=channel></label><label>Exact value<input name=filter_value placeholder=web></label><label><input type=checkbox name=fast value=true>Skip model when the question exactly matches the schema</label></details>
 <button id=go>Calculate →</button></form>
-<section aria-live=polite><small>QUERY RESULTS</small><h2 id=headline>Ready for the sample run</h2><div id=result>Check the interpreted metric and grouping before using a result. Top 50 groups shown.</div><button id=save hidden>Download report ↓</button></section></main>
+<section aria-live=polite><small>QUERY RESULTS</small><h2 id=headline>Ready for the sample run</h2><div id=result>Check the interpreted metric and grouping before using a result. Top 50 groups shown.</div><button id=save hidden>Download JSON ↓</button><button id=csv hidden>Download CSV ↓</button></section></main>
 <script>
 const form=document.querySelector('form'),out=document.querySelector('#result')
 let report
+function csvCell(value){const text=String(value);return /[",\n]/.test(text)?'"'+text.replaceAll('"','""')+'"':text}
+function download(name,type,body){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([body],{type}));a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)}
 document.querySelector('#file').onchange=async e=>{if(e.target.files[0])form.elements.data.value=await e.target.files[0].text()}
-form.oninput=()=>{out.replaceChildren();headline.textContent='Inputs changed';save.hidden=true}
+form.oninput=()=>{out.replaceChildren();headline.textContent='Inputs changed';save.hidden=true;csv.hidden=true}
 form.onsubmit=async e=>{
-e.preventDefault();go.disabled=true;save.hidden=true;out.replaceChildren();headline.textContent='Running locally…'
+e.preventDefault();go.disabled=true;save.hidden=true;csv.hidden=true;out.replaceChildren();headline.textContent='Running locally…'
 try{
 const input=Object.fromEntries(new FormData(form)),snapshot=JSON.stringify(input)
 
@@ -37,7 +39,9 @@ let table=document.createElement('table')
 out.append(table)
 function row(items,tag='td'){let tr=table.insertRow();for(let v of items){let cell=document.createElement(tag);cell.textContent=v;tr.append(cell)}return tr}
 row(['Group','Value','Magnitude'],'th');let max=Math.max(1,...d.rows.map(a=>Math.abs(a[1])));for(let [k,v] of d.rows){let tr=row([k,v.toLocaleString('en-IN'),'']);let bar=document.createElement('i');tr.cells[2].style.width='45%';bar.style.width=100*Math.abs(v)/max+'%';tr.cells[2].append(bar)}
-let trace=document.createElement('pre');trace.textContent=d.route+' · '+d.records+' of '+d.source_records+' rows\nNumeric columns · '+(d.numeric.join(', ')||'none')+'\n'+d.records+' rows · numeric fields stored in hundredths\n'+d.sql;out.append(trace);save.hidden=false
+if(d.truncated){let note=document.createElement('p');note.textContent='Showing 50 of '+d.group_count+' groups.';out.append(note)}
+let trace=document.createElement('pre');trace.textContent=d.route+' · '+d.records+' of '+d.source_records+' rows\nNumeric columns · '+(d.numeric.join(', ')||'none')+'\n'+d.records+' rows · numeric fields stored in hundredths\n'+d.sql;out.append(trace);save.hidden=false;csv.hidden=false
 }catch(err){headline.textContent=err.message}finally{go.disabled=false}}
-save.onclick=()=>{let a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(report,null,2)],{type:'application/json'}));a.download='MetricDesk.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)}
+save.onclick=()=>download('MetricDesk.json','application/json',JSON.stringify(report,null,2))
+csv.onclick=()=>download('MetricDesk.csv','text/csv',['group,value',...report.rows.map(row=>row.map(csvCell).join(','))].join('\n'))
 </script></html>
