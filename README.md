@@ -1,67 +1,22 @@
 # MetricDesk
 
-[Live AI demo](https://metricdesk-ai.kindly-snowboard.workers.dev/) · [Run in your browser](https://harshpreeetsingh.github.io/MetricDesk/)
+MetricDesk answers one aggregate question about a CSV: sum, average, count, minimum, or maximum, with optional grouping. A model proposes the operation, measure, and group. The app checks that plan against the header and runs the calculation in SQLite or in the browser. Raw model text is never executed as SQL.
 
-The live demo sends inputs to Cloudflare Workers AI for BGE Small inference. Use public samples only. The browser version runs MiniLM on your device.
+[Live Worker demo](https://metricdesk-ai.kindly-snowboard.workers.dev/) · [Browser demo](https://harshpreeetsingh.github.io/MetricDesk/) · [Portfolio](https://harshpreeetsingh.github.io/Fieldwork/portfolio.html) · [Banner](.github/banner.png)
 
-Try **Total revenue by town**, then expand the filter and set channel to web. The browser displays the selected columns, cosine similarities, matched row count, ranked bars and SQL equivalent. Values stay in the browser. The SQL is explanatory only.
+The Worker demo sends the question and CSV to Cloudflare and uses BGE Small for column matching. Use public samples only. The GitHub Pages demo runs MiniLM in the browser. The Python app uses a local Qwen model through Ollama.
 
-![Example showing how to total revenue by town](.github/demo.svg)
+On the sample table, **Total revenue by city** should total **48,300** across Delhi **20,200**, Patiala **16,800**, and Pune **11,300**. On the Worker demo, **Total revenue by town** maps town to city. Then set the exact filter to channel `web`.
 
-In the live demo, keep the sample data and clear all filters. Ask **Total revenue by town**. Check the generated grouping against the city column. The three totals should add up to **48,300**.
+![Worked example: total revenue by town](.github/demo.svg)
 
-[Project banner](.github/banner.png) · [Portfolio](https://harshpreeetsingh.github.io/Fieldwork/portfolio.html)
+## Why this exists
 
-### Why does a small CSV return HTTP 413?
+A spreadsheet question is easy to answer incorrectly if the model writes SQL or arithmetic directly. MetricDesk keeps the model on a small plan, then uses deterministic code for parsing, filtering, and aggregation. The UI shows the chosen columns, the row counts, and the SQL equivalent so the result can be checked.
 
-The hosted demo measures the full JSON request, including the question, filters and escaped line breaks. A 62,413-byte CSV with 7,800 data rows grew to 70,260 bytes when encoded with a question, exceeding the 65,536-byte limit.
+## Quickstart
 
-For a quick test, keep the header and a few rows. For totals over the full file, use [browser inference](https://harshpreeetsingh.github.io/MetricDesk/) with a file up to 2,000,000 bytes. The browser downloads the model and processes the CSV locally.
-
-### How routing works
-
-Exact browser matches skip inference. Otherwise MiniLM ranks headers. Scores below 0.22 or gaps below 0.035 ask for clarification. These heuristics can still select a wrong column. Check the mapping. The browser accepts quoted CSV, escaped quotes and embedded newlines (up to 2 million characters, 50,000 rows and 24 simple headers). Input cells are trimmed.
-
-The local Python version uses constrained Ollama output and SQLite. Turn on the exact fast path to skip inference for recognised aggregate and column combinations. The optional equality filter runs before grouping, independently of model output. Keep filters out of the question. Use the explicit column and value fields. The local API accepts 500,000 characters. Limit numeric values to two decimals. The displayed top 50 groups may omit smaller groups.
-
-## Hosting and monitoring
-
-Build with `docker build -t demo .`. Set PUBLIC_HOST to the external hostname, terminate HTTPS at the host, and route only the web port (7860 by default). The image bundles Qwen and starts Ollama on loopback. A single worker admits two active requests plus six queued for up to eight seconds. Hosted mode caps admissions at 60 per minute per process. Use an edge rate limit for per-client quotas. Only use synthetic or public demo data.
-
-The hourly Availability workflow probes Pages. Set the repository variable INFERENCE_URL to the HTTPS origin to also check /readyz. Failures appear in Actions. /healthz reports process availability and /readyz checks model presence. The app logs status, operation and latency without request bodies.
-
-Run `python load_test.py PORT` against a local server without PUBLIC_HOST. With two local services sharing Ollama on a Mac, three-row queries completed 12/12 at concurrency two (p95 457 ms) and 24/24 at eight (p95 1744 ms). Short warm runs exclude the public quota. Measure again on deployment hardware.
-
-MiniLM matches metric and grouping terms to CSV headers. Aggregation uses JavaScript. Review the selected columns, especially with ambiguous wording. Use one aggregate and an optional exact filter. Semantic matches run in your browser using Transformers.js and Xenova/all-MiniLM-L6-v2. Allow roughly 35 MB for the first download from Hugging Face and jsDelivr. Inputs stay in the browser. The Docker instructions describe an optional self-hosted Qwen backend.
-
-## Public data benchmark
-
-Ten aggregate checks against Python statistics passed on the Palmer Penguins dataset. Of 344 rows, 342 had mass readings. These straightforward questions also exercise deterministic overrides, so this measures end-to-end results, not model accuracy. [Source data](https://github.com/mwaskom/seaborn-data/blob/master/penguins.csv).
-
-After setup, reproduce with
-
-```sh
-curl -fL https://raw.githubusercontent.com/mwaskom/seaborn-data/master/penguins.csv -o penguins.tmp
-python benchmark.py
-```
-
-Turn a plain-English question into a grouped CSV calculation, inspect the generated SQL, and export a JSON report.
-
-## How it works
-
-Local Qwen receives column names, numeric field names and the question. Row data stays in memory in Python and SQLite. The model produces a constrained plan. Explicit operation and column cues override model guesses. A compiler validates identifiers and emits one read-only aggregate query. Raw model text never executes as SQL.
-
-Try Total revenue by city. Delhi should lead with 20,200. Then ask Average orders by channel. Change one row and predict the new result. The tests include five live questions and three malformed inputs.
-
-## Limits and interview exercise
-
-Use simple unique headers and complete CSV rows. Numeric values support two decimal places and are stored as integer hundredths. The chart shows magnitudes of up to 50 groups. All rows participate unless the explicit equality filter is set. Filters embedded in the question, joins and time windows are unsupported. Some phrasing can still produce a misleading plan. Always check the displayed operation and grouping.
-
-Compare model-only results with the explicit cue overrides on unseen questions. Measure answer accuracy, not SQL string similarity. Explain why filtering before aggregation changes the result and how you would test it.
-
-## Run locally
-
-Use Python 3.12 and start Ollama. From this directory run
+Python 3.12 and Ollama:
 
 ```sh
 python3 -m venv .venv
@@ -69,15 +24,73 @@ source .venv/bin/activate
 pip install -r requirements.txt
 ollama pull qwen2.5:0.5b
 python test_demo.py
+python test_query.py
 uvicorn main:app --port 8721
 ```
 
-Open http://127.0.0.1:8721 and see /docs for the API. Single-user local demo. Keep it on loopback. Reports contain results and group labels. Use sample data when sharing.
+Open http://127.0.0.1:8721. The API schema is at `/docs`. This is a single-user local demo; keep it on loopback.
 
-## Server inference on Cloudflare
+For a no-install check, use the [browser demo](https://harshpreeetsingh.github.io/MetricDesk/). The first MiniLM load is about 35 MB from Hugging Face and jsDelivr.
 
-Run `npx wrangler deploy -c edge/wrangler.jsonc` from the repository root on a Workers AI account. The Worker serves a separate server-backed demo at its root. POST JSON to /run. Use public samples only, since this sends inputs to the Worker and text to Cloudflare's BGE Small embedding model. The Worker accepts up to 65,536 bytes for the entire UTF-8 JSON request. A per-instance request limit is best effort. The free AI quota is shared across the account. Keep the GitHub Pages version for local browser inference and use Python for Ollama.
+## Data flow
+
+1. The client sends a question, CSV text, and an optional exact filter.
+2. The parser accepts a header plus complete rows, unique simple column names, and numeric cells with at most two decimal places. Blank lines and surrounding cell spaces are ignored.
+3. If a filter column and value are set, rows are reduced before any aggregation. Filters written into the question are rejected.
+4. The Python fast path can skip the model when the question is an exact `operation column by group` match. Otherwise Qwen returns a constrained plan, or the browser/Worker maps words to headers with embeddings.
+5. The plan is checked: the operation must be supported, the measure must be numeric, and the group must be a real column or `(all)`. Unknown or ambiguous column names are rejected.
+6. SQLite, or the browser calculator, computes the aggregate. Numeric values are stored as integer hundredths. At most 50 groups are returned, sorted by value.
+
+## Design decisions
+
+- The model chooses among known columns. It does not see row values in the Python path, and it cannot emit SQL.
+- Identifiers are quoted only after they match the parsed header. Cell values are bound as parameters.
+- The optional equality filter is applied in application code, independently of the model.
+- Explicit words in the question override a conflicting model plan when the named column exists.
+- The Worker and Pages demos use cosine similarity when the question does not use the exact header. Scores below 0.22, or a gap below 0.035, ask for clarification. Check the displayed mapping: a near synonym can still select the wrong column.
+- `/healthz` reports process liveness. `/readyz` checks that the configured Ollama model is present. Logs include status, operation, and latency, not request bodies.
+
+## Limits
+
+- One aggregate, one optional grouping column, and one exact filter.
+- Joins, time windows, medians, and question-level filters are unsupported.
+- Python headers must match `[A-Za-z][A-Za-z0-9_]{0,39}`. The local API accepts 500,000 characters. The browser accepts up to 2,000,000 characters, 50,000 rows, and 24 columns.
+- Groups beyond the top 50 are omitted; the response sets `truncated` when that happens.
+- Embedding matches can be wrong even when the score gap looks comfortable.
+
+The hosted Worker measures the full JSON body. A 62,413-byte CSV with 7,800 data rows became 70,260 bytes after the question was added and exceeded the 65,536-byte limit, which returns HTTP 413. Use a smaller sample on the Worker, or the browser demo for a larger local file.
+
+## Hosting and monitoring
+
+```sh
+docker build -t demo .
+```
+
+Set `PUBLIC_HOST` to the external hostname, terminate HTTPS at the host, and publish the web port (7860 by default). The image bundles Qwen and starts Ollama on loopback. One worker admits two active requests and six queued requests for up to eight seconds. Hosted mode also caps a process at 60 requests per minute. Put a per-client limit at the edge if you need one. Use synthetic or public data only.
+
+The hourly Availability workflow probes GitHub Pages. Set the repository variable `INFERENCE_URL` to the HTTPS origin to also check `/readyz`.
+
+`python load_test.py PORT` targets a local server without `PUBLIC_HOST`. On a Mac with two local services sharing Ollama, three-row queries completed 12/12 at concurrency two (p95 457 ms) and 24/24 at concurrency eight (p95 1744 ms). Those short warm runs exclude the public quota.
+
+## Benchmark
+
+Ten aggregate checks against Python statistics passed on Palmer Penguins. Of 344 rows, 342 had mass readings. These questions also hit deterministic overrides, so the run measures end-to-end results, not model accuracy. [Source data](https://github.com/mwaskom/seaborn-data/blob/master/penguins.csv).
+
+```sh
+curl -fL https://raw.githubusercontent.com/mwaskom/seaborn-data/master/penguins.csv -o penguins.tmp
+python benchmark.py
+```
+
+## Cloudflare Worker
+
+From the repository root, on a Workers AI account:
+
+```sh
+npx wrangler deploy -c edge/wrangler.jsonc
+```
+
+The Worker serves the server-backed demo and accepts `POST /run`. The free AI quota is shared across the account. A per-instance request limit is best effort. Cross-origin browser posts are rejected. Keep Pages for on-device inference and the Python app for Ollama.
 
 ## Community
 
-[Join the Discord](https://discord.gg/yzRuSd8bgT) for setup help, troubleshooting and ideas. Mention **MetricDesk** in **#app-support**. Use GitHub Issues for reproducible bugs and report security concerns privately.
+[Discord](https://discord.gg/yzRuSd8bgT): mention **MetricDesk** in **#app-support**. Use GitHub Issues for reproducible bugs, and report security concerns privately.
